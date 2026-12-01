@@ -200,6 +200,21 @@ int main(int, char**)
         });
     update_iface->initialize();
 
+    std::shared_ptr<sdbusplus::asio::dbus_interface> asset_iface =
+        server.add_interface(sw_path,
+                             "xyz.openbmc_project.Inventory.Decorator.Asset");
+    asset_iface->register_property("Manufacturer", std::string("NVIDIA"));
+    asset_iface->initialize();
+
+    std::shared_ptr<sdbusplus::asio::dbus_interface> assoc_iface =
+        server.add_interface(sw_path,
+                             "xyz.openbmc_project.Association.Definitions");
+    assoc_iface->register_property(
+        "Associations",
+        std::vector<Association>{{"software_version", "updateable",
+                                  "/xyz/openbmc_project/software"}});
+    assoc_iface->initialize();
+
     conn->request_name("com.nvidia.vera.ist");
     io.run();
 }

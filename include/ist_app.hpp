@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -324,6 +325,9 @@ inline constexpr std::string_view trusted_hook_root = "/usr/share/ist/hooks";
 bool parse_platform_config(IstPlatformConfig& out, const std::string& path,
                            std::string_view hook_root = trusted_hook_root);
 void resolve_itm_paths(IstPlatformConfig& cfg);
+
+// (forward, reverse, endpoint), as published in Association.Definitions.
+using Association = std::tuple<std::string, std::string, std::string>;
 
 struct PldmComponentInfo;
 class TransferSession;
