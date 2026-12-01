@@ -336,6 +336,9 @@ void resolve_itm_paths(IstPlatformConfig& cfg);
 // (forward, reverse, endpoint), as published in Association.Definitions.
 using Association = std::tuple<std::string, std::string, std::string>;
 
+std::vector<Association>
+    software_associations(const std::vector<std::string>& cpu_paths);
+
 struct PldmComponentInfo;
 class TransferSession;
 class PldmHeaderPeekSession;

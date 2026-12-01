@@ -21,6 +21,7 @@
 #include <ist_errors.hpp>
 #include <phosphor-logging/lg2.hpp>
 #include <sdbusplus/asio/connection.hpp>
+#include <sdbusplus/bus/match.hpp>
 #include <sdbusplus/message/types.hpp>
 
 #include <array>
@@ -99,28 +100,53 @@ static sdbusplus::object_path start_ist_from_dbus(
 
 using CpuPathsCb =
     std::move_only_function<void(const std::vector<std::string>&) const>;
+// Reports nothing when the lookup itself failed, which a caller has to tell
+// apart from a board that genuinely reports no CPUs.
+using CpuLookupCb = std::move_only_function<void(
+    const std::optional<std::vector<std::string>>&) const>;
 
+static void report_cpus(const CpuLookupCb& done,
+                        const boost::system::error_code& ec,
+                        const std::vector<std::string>& paths)
+{
+    if (ec)
+    {
+        lg2::error("ObjectMapper CPU query failed: {ERROR}", "ERROR",
+                   ec.message());
+        done(std::nullopt);
+        return;
+    }
+    done(paths);
+}
+
+// async_method_call deduces the reply types from the callback, so this has
+// to stay a plain lambda rather than a bound function.
 static void
-    discover_cpus(const std::shared_ptr<sdbusplus::asio::connection>& conn,
-                  CpuPathsCb done)
+    look_up_cpus(const std::shared_ptr<sdbusplus::asio::connection>& conn,
+                 CpuLookupCb done)
 {
     conn->async_method_call(
         [done = std::move(done)](const boost::system::error_code& ec,
                                  const std::vector<std::string>& paths) {
-            if (ec)
-            {
-                lg2::error("ObjectMapper CPU query failed: {ERROR}", "ERROR",
-                           ec.message());
-                done({});
-                return;
-            }
-            done(paths);
+            report_cpus(done, ec, paths);
         },
         "xyz.openbmc_project.ObjectMapper",
         "/xyz/openbmc_project/object_mapper",
         "xyz.openbmc_project.ObjectMapper", "GetSubTreePaths",
         "/xyz/openbmc_project/inventory", 0,
         std::array<const char*, 1>{"xyz.openbmc_project.Inventory.Item.Cpu"});
+}
+
+// A run has to start from some list, so a failed lookup reads as no CPUs.
+static void
+    discover_cpus(const std::shared_ptr<sdbusplus::asio::connection>& conn,
+                  CpuPathsCb done)
+{
+    look_up_cpus(conn,
+                 [done = std::move(done)](
+                     const std::optional<std::vector<std::string>>& paths) {
+                     done(paths.value_or(std::vector<std::string>{}));
+                 });
 }
 
 using CpuNameCb = std::move_only_function<void(const std::string&)>;
@@ -204,6 +230,42 @@ static void
         "xyz.openbmc_project.ObjectMapper", "GetSubTreePaths",
         "/xyz/openbmc_project/inventory", 0,
         std::array<const char*, 1>{nv_device_iface});
+}
+
+// Leave the published links alone when the lookup itself failed; an empty
+// result means the CPUs really are gone.
+static void publish_cpu_links(
+    const std::shared_ptr<sdbusplus::asio::dbus_interface>& iface,
+    const std::optional<std::vector<std::string>>& cpus)
+{
+    if (cpus)
+    {
+        iface->set_property("Associations", software_associations(*cpus));
+    }
+}
+
+static void on_inventory_settled(
+    const std::shared_ptr<sdbusplus::asio::connection>& conn,
+    const std::shared_ptr<sdbusplus::asio::dbus_interface>& iface,
+    const boost::system::error_code& ec)
+{
+    if (ec)
+    {
+        return;
+    }
+    look_up_cpus(conn, std::bind_front(publish_cpu_links, iface));
+}
+
+// The CPUs appear in a burst, so let the inventory settle before asking.
+static constexpr auto cpu_settle_delay = std::chrono::seconds(2);
+
+static void refresh_cpu_links(
+    const std::shared_ptr<sdbusplus::asio::connection>& conn,
+    const std::shared_ptr<boost::asio::steady_timer>& timer,
+    const std::shared_ptr<sdbusplus::asio::dbus_interface>& iface)
+{
+    timer->expires_after(cpu_settle_delay);
+    timer->async_wait(std::bind_front(on_inventory_settled, conn, iface));
 }
 
 int main(int, char**)
@@ -314,11 +376,26 @@ int main(int, char**)
     std::shared_ptr<sdbusplus::asio::dbus_interface> assoc_iface =
         server.add_interface(sw_path,
                              "xyz.openbmc_project.Association.Definitions");
-    assoc_iface->register_property(
-        "Associations",
-        std::vector<Association>{{"software_version", "updateable",
-                                  "/xyz/openbmc_project/software"}});
+    assoc_iface->register_property("Associations", software_associations({}));
     assoc_iface->initialize();
+
+    std::shared_ptr<boost::asio::steady_timer> cpu_timer =
+        std::make_shared<boost::asio::steady_timer>(io);
+    std::function<void(sdbusplus::message_t&)> on_inventory_change =
+        [conn, cpu_timer, assoc_iface](sdbusplus::message_t&) {
+            refresh_cpu_links(conn, cpu_timer, assoc_iface);
+        };
+    sdbusplus::bus::match_t cpus_added(
+        *conn,
+        "type='signal',interface='org.freedesktop.DBus.ObjectManager',"
+        "member='InterfacesAdded',arg0path='/xyz/openbmc_project/inventory/'",
+        on_inventory_change);
+    sdbusplus::bus::match_t cpus_removed(
+        *conn,
+        "type='signal',interface='org.freedesktop.DBus.ObjectManager',"
+        "member='InterfacesRemoved',arg0path='/xyz/openbmc_project/inventory/'",
+        on_inventory_change);
+    refresh_cpu_links(conn, cpu_timer, assoc_iface);
 
     conn->request_name("com.nvidia.vera.ist");
     io.run();
