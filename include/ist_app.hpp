@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -331,6 +332,9 @@ bool parse_platform_config(IstPlatformConfig& out, const std::string& path,
 // <prefix>IST_Vectors and the CAK bypass is sent.
 bool apply_cpu_name(IstPlatformConfig& out, std::string_view cpu_name);
 void resolve_itm_paths(IstPlatformConfig& cfg);
+
+// (forward, reverse, endpoint), as published in Association.Definitions.
+using Association = std::tuple<std::string, std::string, std::string>;
 
 struct PldmComponentInfo;
 class TransferSession;
