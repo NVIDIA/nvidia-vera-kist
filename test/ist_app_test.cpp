@@ -38,6 +38,7 @@
 #include <gtest/gtest.h>
 
 namespace fs = std::filesystem;
+using ::testing::ElementsAre;
 using ::testing::NiceMock;
 using ::testing::StrEq;
 
@@ -684,6 +685,52 @@ TEST_F(IstServiceTest, SoftwareInventoryIdAcceptsUnderscoresAndDigits)
     })");
     EXPECT_TRUE(init_from_file(config_path_));
     EXPECT_EQ(service_->software_inventory_id(), "___123___");
+}
+
+TEST(SoftwareAssociationsTest, AlwaysUpdateable)
+{
+    EXPECT_THAT(software_associations({}),
+                ElementsAre(Association{"software_version", "updateable",
+                                        "/xyz/openbmc_project/software"}));
+}
+
+TEST(SoftwareAssociationsTest, OneInventoryLinkPerCpu)
+{
+    EXPECT_THAT(
+        software_associations({"/xyz/openbmc_project/inventory/system/cpu/"
+                               "CPU_0",
+                               "/xyz/openbmc_project/inventory/system/cpu/"
+                               "CPU_1"}),
+        ElementsAre(::testing::_,
+                    Association{"inventory", "software",
+                                "/xyz/openbmc_project/inventory/system/cpu/"
+                                "CPU_0"},
+                    Association{"inventory", "software",
+                                "/xyz/openbmc_project/inventory/system/cpu/"
+                                "CPU_1"}));
+}
+
+// A socket is exposed under both .../system/component/CPU_0 and
+// .../system/cpu/CPU_0, and both carry Inventory.Item.Cpu.  Linking each
+// would make the resource name the same processor twice.
+TEST(SoftwareAssociationsTest, CollapsesRepeatedSockets)
+{
+    EXPECT_THAT(
+        software_associations({"/xyz/openbmc_project/inventory/system/"
+                               "component/CPU_0",
+                               "/xyz/openbmc_project/inventory/system/cpu/"
+                               "CPU_0"}),
+        ElementsAre(::testing::_,
+                    Association{"inventory", "software",
+                                "/xyz/openbmc_project/inventory/system/"
+                                "component/CPU_0"}));
+}
+
+TEST(SoftwareAssociationsTest, SkipsPathsWithoutASocketNumber)
+{
+    EXPECT_THAT(software_associations(
+                    {"/xyz/openbmc_project/inventory/system/chassis/CPU0"}),
+                ElementsAre(::testing::_));
 }
 
 TEST_F(IstServiceTest, StartUpdateBeforeInitializeThrows)

@@ -33,6 +33,8 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -334,6 +336,46 @@ bool parse_platform_config(IstPlatformConfig& out, const std::string& path,
     }
 
     return true;
+}
+
+static std::optional<size_t> cpu_socket_id(const std::string& cpu_path)
+{
+    const std::string name = fs::path(cpu_path).filename();
+    const size_t pos = name.rfind('_');
+    if (pos == std::string::npos || pos + 1 >= name.size())
+    {
+        return std::nullopt;
+    }
+    const std::string_view digits(name.data() + pos + 1, name.size() - pos - 1);
+    size_t id = 0;
+    const auto [ptr, ec] =
+        std::from_chars(digits.data(), digits.data() + digits.size(), id);
+    if (ec != std::errc{} || ptr != digits.data() + digits.size())
+    {
+        return std::nullopt;
+    }
+    return id;
+}
+
+std::vector<Association>
+    software_associations(const std::vector<std::string>& cpu_paths)
+{
+    std::vector<Association> associations;
+    associations.reserve(cpu_paths.size() + 1);
+    associations.emplace_back("software_version", "updateable",
+                              "/xyz/openbmc_project/software");
+    // One link per physical socket: a socket can be exposed under more than
+    // one inventory path, and bmcweb does not collapse repeated endpoints.
+    std::set<size_t> linked;
+    for (const std::string& cpu_path : cpu_paths)
+    {
+        const std::optional<size_t> socket = cpu_socket_id(cpu_path);
+        if (socket && linked.insert(*socket).second)
+        {
+            associations.emplace_back("inventory", "software", cpu_path);
+        }
+    }
+    return associations;
 }
 
 void IstService::print_ist_platform_config() const
@@ -1044,35 +1086,17 @@ void IstService::on_cpu_discovery_done(
     std::vector<size_t> socket_ids;
     for (const auto& path : cpu_paths)
     {
-        std::string cpu_name = fs::path(path).filename();
-        auto pos = cpu_name.rfind('_');
-        if (pos == std::string::npos || pos + 1 >= cpu_name.size())
+        const std::optional<size_t> id = cpu_socket_id(path);
+        if (!id)
         {
             log_to_results(
-                "ERR",
-                std::format("Cannot extract socket number from: {}", path));
-            lg2::error("Cannot extract socket number from: {PATH}", "PATH",
-                       path);
+                "ERR", std::format("Cannot read socket number from: {}", path));
+            lg2::error("Cannot read socket number from: {PATH}", "PATH", path);
             fail_run_with_archive(
                 "category=DISCOVERY, reason=package_parse_failed");
             return;
         }
-        std::string_view digits(cpu_name.data() + pos + 1,
-                                cpu_name.size() - pos - 1);
-        size_t id = 0;
-        auto [ptr, ec] =
-            std::from_chars(digits.data(), digits.data() + digits.size(), id);
-        if (ec != std::errc{} || ptr != digits.data() + digits.size())
-        {
-            log_to_results(
-                "ERR",
-                std::format("Cannot parse socket number from: {}", path));
-            lg2::error("Cannot parse socket number from: {PATH}", "PATH", path);
-            fail_run_with_archive(
-                "category=DISCOVERY, reason=package_parse_failed");
-            return;
-        }
-        socket_ids.push_back(id);
+        socket_ids.push_back(*id);
     }
 
     std::sort(socket_ids.begin(), socket_ids.end());
