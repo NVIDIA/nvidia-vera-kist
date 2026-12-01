@@ -27,11 +27,14 @@
 void init_shm_telemetry()
 {
 #ifdef NVIDIA_SHMEM
+    // tal ANDs every producer module into a single result, so a platform with
+    // no SMBus slave device reports a failure even though the shared memory
+    // namespace came up.  Publishing does not depend on this result.
     if (!tal::TelemetryAggregator::namespaceInit(tal::ProcessType::Producer,
                                                  "nvidia-vera-kist"))
     {
-        lg2::error("Shared memory telemetry init reported a failure; test "
-                   "vector state may be absent from metric reports");
+        lg2::info("Shared memory telemetry init reported a failure; "
+                  "publishing test vector state anyway");
     }
 #endif
 }
