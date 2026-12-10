@@ -357,6 +357,28 @@ static std::optional<size_t> cpu_socket_id(const std::string& cpu_path)
     return id;
 }
 
+std::vector<std::string> order_cpu_paths(const InventorySubTree& cpus)
+{
+    std::vector<std::string> processors;
+    std::vector<std::string> chassis;
+    for (const auto& [path, services] : cpus)
+    {
+        const bool is_chassis =
+            std::ranges::any_of(services, [](const auto& service) {
+                return std::ranges::any_of(
+                    service.second, [](const std::string& iface) {
+                        return iface == "xyz.openbmc_project.Inventory."
+                                        "Item.Chassis" ||
+                               iface == "xyz.openbmc_project.Inventory."
+                                        "Item.Board";
+                    });
+            });
+        (is_chassis ? chassis : processors).push_back(path);
+    }
+    processors.insert(processors.end(), chassis.begin(), chassis.end());
+    return processors;
+}
+
 std::vector<Association>
     software_associations(const std::vector<std::string>& cpu_paths)
 {

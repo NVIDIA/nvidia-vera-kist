@@ -329,6 +329,11 @@ void resolve_itm_paths(IstPlatformConfig& cfg);
 // (forward, reverse, endpoint), as published in Association.Definitions.
 using Association = std::tuple<std::string, std::string, std::string>;
 
+using InventorySubTree =
+    std::map<std::string, std::map<std::string, std::vector<std::string>>>;
+
+std::vector<std::string> order_cpu_paths(const InventorySubTree& cpus);
+
 std::vector<Association>
     software_associations(const std::vector<std::string>& cpu_paths);
 

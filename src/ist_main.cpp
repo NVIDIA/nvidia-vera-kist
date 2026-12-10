@@ -103,7 +103,7 @@ using CpuLookupCb = std::move_only_function<void(
 
 static void report_cpus(const CpuLookupCb& done,
                         const boost::system::error_code& ec,
-                        const std::vector<std::string>& paths)
+                        const InventorySubTree& cpus)
 {
     if (ec)
     {
@@ -112,7 +112,7 @@ static void report_cpus(const CpuLookupCb& done,
         done(std::nullopt);
         return;
     }
-    done(paths);
+    done(order_cpu_paths(cpus));
 }
 
 // async_method_call deduces the reply types from the callback, so this has
@@ -123,12 +123,12 @@ static void
 {
     conn->async_method_call(
         [done = std::move(done)](const boost::system::error_code& ec,
-                                 const std::vector<std::string>& paths) {
-            report_cpus(done, ec, paths);
+                                 const InventorySubTree& cpus) {
+            report_cpus(done, ec, cpus);
         },
         "xyz.openbmc_project.ObjectMapper",
         "/xyz/openbmc_project/object_mapper",
-        "xyz.openbmc_project.ObjectMapper", "GetSubTreePaths",
+        "xyz.openbmc_project.ObjectMapper", "GetSubTree",
         "/xyz/openbmc_project/inventory", 0,
         std::array<const char*, 1>{"xyz.openbmc_project.Inventory.Item.Cpu"});
 }

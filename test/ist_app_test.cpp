@@ -726,6 +726,77 @@ TEST(SoftwareAssociationsTest, CollapsesRepeatedSockets)
                                 "component/CPU_0"}));
 }
 
+TEST(OrderCpuPathsTest, ProcessorsComeBeforeChassis)
+{
+    const std::string cpu = "xyz.openbmc_project.Inventory.Item.Cpu";
+    const std::string chassis = "xyz.openbmc_project.Inventory.Item.Chassis";
+    const InventorySubTree tree = {
+        {"/xyz/openbmc_project/inventory/system/component/CPU_0",
+         {{"xyz.openbmc_project.EntityManager", {cpu, chassis}}}},
+        {"/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+         {{"xyz.openbmc_project.NvidiaInfo", {cpu}}}}};
+
+    const std::vector<std::string> ordered = order_cpu_paths(tree);
+
+    EXPECT_THAT(ordered,
+                ElementsAre("/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+                            "/xyz/openbmc_project/inventory/system/component/"
+                            "CPU_0"));
+    EXPECT_THAT(
+        software_associations(ordered),
+        ElementsAre(::testing::_, Association{"inventory", "software",
+                                              "/xyz/openbmc_project/inventory/"
+                                              "system/cpu/CPU_0"}));
+}
+
+TEST(OrderCpuPathsTest, BoardBackedCpuComesAfterPlainCpu)
+{
+    const std::string cpu = "xyz.openbmc_project.Inventory.Item.Cpu";
+    const std::string board = "xyz.openbmc_project.Inventory.Item.Board";
+    const InventorySubTree tree = {
+        {"/xyz/openbmc_project/inventory/system/board/CPU_0",
+         {{"xyz.openbmc_project.EntityManager", {cpu, board}}}},
+        {"/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+         {{"xyz.openbmc_project.NvidiaInfo", {cpu}}}}};
+
+    EXPECT_THAT(order_cpu_paths(tree),
+                ElementsAre("/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+                            "/xyz/openbmc_project/inventory/system/board/"
+                            "CPU_0"));
+}
+
+TEST(OrderCpuPathsTest, ChassisFromAnotherServiceStillCounts)
+{
+    const InventorySubTree tree = {
+        {"/xyz/openbmc_project/inventory/system/component/CPU_0",
+         {{"xyz.openbmc_project.NvidiaInfo",
+           {"xyz.openbmc_project.Inventory.Item.Cpu"}},
+          {"xyz.openbmc_project.EntityManager",
+           {"xyz.openbmc_project.Inventory.Item.Chassis"}}}},
+        {"/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+         {{"xyz.openbmc_project.NvidiaInfo",
+           {"xyz.openbmc_project.Inventory.Item.Cpu"}}}}};
+
+    EXPECT_THAT(order_cpu_paths(tree),
+                ElementsAre("/xyz/openbmc_project/inventory/system/cpu/CPU_0",
+                            "/xyz/openbmc_project/inventory/system/component/"
+                            "CPU_0"));
+}
+
+TEST(OrderCpuPathsTest, KeepsAChassisOnlyCpu)
+{
+    const InventorySubTree tree = {
+        {"/xyz/openbmc_project/inventory/system/component/CPU_0",
+         {{"xyz.openbmc_project.EntityManager",
+           {"xyz.openbmc_project.Inventory.Item.Cpu",
+            "xyz.openbmc_project.Inventory.Item.Board"}}}}};
+
+    EXPECT_THAT(order_cpu_paths(tree),
+                ElementsAre("/xyz/openbmc_project/inventory/system/component/"
+                            "CPU_0"));
+    EXPECT_THAT(order_cpu_paths({}), ::testing::IsEmpty());
+}
+
 TEST(SoftwareAssociationsTest, SkipsPathsWithoutASocketNumber)
 {
     EXPECT_THAT(software_associations(
