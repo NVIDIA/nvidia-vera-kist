@@ -1,0 +1,6 @@
+[Unit]
+Description=IST error marker %i: condition cleared
+
+[Service]
+Type=oneshot
+ExecStart=@INSTALL_PREFIX@/bin/ist-marker remove %i

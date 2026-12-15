@@ -126,6 +126,19 @@ configure_file(
     install: true,
 )
 
+# IST error markers of hardware conditions (ist-marker): the platform's GPIO
+# monitor starts these on the edges of the line, with the marker name as the
+# instance.
+foreach unit : ['ist-marker-assert@.service', 'ist-marker-deassert@.service']
+    configure_file(
+        input: unit,
+        output: unit,
+        configuration: systemd_unit_configuration,
+        install_dir: systemd_system_unit_dir,
+        install: true,
+    )
+endforeach
+
 nlohmann_json_dep = dependency(
     'nlohmann_json',
     required: false,
@@ -217,6 +230,15 @@ executable(
     include_directories: 'include',
     install: true,
     link_with: [ist_app_a],
+)
+
+executable(
+    'ist-marker',
+    'src/ist_marker_main.cpp',
+    'src/ist_marker.cpp',
+    dependencies: [boost, sdbusplus, phosphor_logging_dep],
+    include_directories: 'include',
+    install: true,
 )
 
 # The hooks read the board's facts from entity-manager. platform_cfg.json
@@ -325,6 +347,16 @@ if get_option('tests').enabled()
     )
 
     test('hook_runner_test', hook_runner_test, protocol: 'gtest', timeout: 60)
+
+    ist_marker_test = executable(
+        'ist-marker-test',
+        'test/ist_marker_test.cpp',
+        'src/ist_marker.cpp',
+        dependencies: [phosphor_logging_dep, gtest_dep],
+        include_directories: ['include'],
+    )
+
+    test('ist_marker_test', ist_marker_test, protocol: 'gtest')
 
     itm_runner_test = executable(
         'itm-runner-test',
