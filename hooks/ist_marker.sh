@@ -6,4 +6,4 @@
 # ist-marker (src/ist_marker.cpp). New boards start
 # ist-marker-assert@<NAME>.service / ist-marker-deassert@<NAME>.service.
 # Usage: ist_marker.sh <create|remove> <MARKER_NAME>
-exec /usr/bin/ist-marker "$@"
+exec @IST_MARKER@ "$@"

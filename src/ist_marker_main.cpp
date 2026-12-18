@@ -29,6 +29,7 @@
 #include <ist_marker.hpp>
 #include <phosphor-logging/lg2.hpp>
 #include <sdbusplus/bus.hpp>
+#include <sdbusplus/exception.hpp>
 
 #include <chrono>
 #include <optional>
@@ -45,7 +46,7 @@ constexpr auto ist_state_iface = "com.nvidia.vera.ist.State";
 constexpr auto dbus_timeout = std::chrono::seconds(3);
 
 /** @brief IstInProgress of the IST service; nullopt when it cannot be read. */
-std::optional<bool> ist_in_progress()
+static std::optional<bool> ist_in_progress()
 {
     try
     {
@@ -61,7 +62,7 @@ std::optional<bool> ist_in_progress()
         reply.read(value);
         return std::get<bool>(value);
     }
-    catch (const std::exception& e)
+    catch (const sdbusplus::exception_t& e)
     {
         lg2::info("IST: state not available ({ERROR}); keeping markers",
                   "ERROR", e.what());
@@ -70,7 +71,7 @@ std::optional<bool> ist_in_progress()
 }
 
 /** @brief A marker name is a single file name in the marker directory. */
-bool valid_name(std::string_view name)
+static bool valid_name(std::string_view name)
 {
     return !name.empty() && name != "." && name != ".." &&
            name.find('/') == std::string_view::npos;

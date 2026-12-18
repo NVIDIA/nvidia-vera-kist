@@ -115,8 +115,12 @@ endif
 
 systemd_system_unit_dir = systemd.get_variable(pkgconfig: 'systemdsystemunitdir')
 
+ist_marker_dir = get_option('libexecdir') / meson.project_name()
+ist_marker_path = get_option('prefix') / ist_marker_dir / 'ist-marker'
+
 systemd_unit_configuration = configuration_data()
 systemd_unit_configuration.set('INSTALL_PREFIX', get_option('prefix'))
+systemd_unit_configuration.set('IST_MARKER', ist_marker_path)
 
 configure_file(
     input: 'com.nvidia.vera.ist.service',
@@ -239,6 +243,7 @@ executable(
     dependencies: [boost, sdbusplus, phosphor_logging_dep],
     include_directories: 'include',
     install: true,
+    install_dir: ist_marker_dir,
 )
 
 # The hooks read the board's facts from entity-manager. platform_cfg.json
@@ -255,9 +260,16 @@ if get_option('hooks').enabled()
         'hooks/ist_sys_rst.sh',
         'hooks/ist_check_error.sh',
         'hooks/ist_cak_bypass.sh',
-        'hooks/ist_marker.sh',
         install_dir: hook_install_dir,
         install_mode: 'rwxr-xr-x',
+    )
+    configure_file(
+        input: 'hooks/ist_marker.sh',
+        output: 'ist_marker.sh',
+        configuration: systemd_unit_configuration,
+        install_dir: hook_install_dir,
+        install_mode: 'rwxr-xr-x',
+        install: true,
     )
     install_data(
         'hooks/ist_hook.sh',
