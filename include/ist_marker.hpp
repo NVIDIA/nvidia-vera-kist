@@ -17,6 +17,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -27,6 +28,8 @@
  * Same contract as hooks/ist_marker.sh.
  */
 
+inline constexpr char err_marker_dir[] = "/tmp/ist/err_marker";
+
 /** @brief Write "asserted" to the marker; false if it could not be written. */
 bool ist_marker_assert(const std::filesystem::path& dir,
                        const std::string& name);
@@ -34,10 +37,10 @@ bool ist_marker_assert(const std::filesystem::path& dir,
 /**
  * @brief The condition cleared.
  *
- * No marker: nothing to do. IST known idle (in_progress == false): the marker
- * is removed. IST running or state unknown: it is kept as "deasserted" for the
- * run to report and clean up.
+ * No marker: nothing to do, and in_progress is not called. IST known idle
+ * (in_progress() == false): the marker is removed. IST running or state
+ * unknown: it is kept as "deasserted" for the run to report and clean up.
  */
-bool ist_marker_deassert(const std::filesystem::path& dir,
-                         const std::string& name,
-                         std::optional<bool> in_progress);
+bool ist_marker_deassert(
+    const std::filesystem::path& dir, const std::string& name,
+    const std::function<std::optional<bool>()>& in_progress);

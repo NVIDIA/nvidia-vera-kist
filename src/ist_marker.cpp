@@ -48,8 +48,9 @@ bool ist_marker_assert(const fs::path& dir, const std::string& name)
     return write_marker(dir / name, "asserted");
 }
 
-bool ist_marker_deassert(const fs::path& dir, const std::string& name,
-                         std::optional<bool> in_progress)
+bool ist_marker_deassert(
+    const fs::path& dir, const std::string& name,
+    const std::function<std::optional<bool>()>& in_progress)
 {
     const fs::path file = dir / name;
     std::error_code ec;
@@ -57,7 +58,7 @@ bool ist_marker_deassert(const fs::path& dir, const std::string& name,
     {
         return true;
     }
-    if (in_progress == false)
+    if (in_progress() == false)
     {
         fs::remove(file, ec);
         if (ec)

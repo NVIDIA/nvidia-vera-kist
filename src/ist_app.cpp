@@ -19,6 +19,7 @@
 
 #include <ist_app.hpp>
 #include <ist_errors.hpp>
+#include <ist_marker.hpp>
 #include <ist_results.hpp>
 #include <nlohmann/json.hpp>
 #include <phosphor-logging/lg2.hpp>

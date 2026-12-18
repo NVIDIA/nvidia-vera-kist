@@ -42,10 +42,9 @@ using IstParamVariant = std::variant<std::string, bool, int>;
 using ParamMap = std::unordered_map<std::string, IstParamVariant>;
 
 // ----------------
-// ITM exit codes and error-marker path
+// ITM exit codes
 // ----------------
 
-inline constexpr char err_marker_dir[] = "/tmp/ist/err_marker";
 inline constexpr int itm_exit_mismatch = 8;
 inline constexpr int itm_exit_platform_error = 14;
 inline constexpr int itm_exit_sw_timeout = -2;

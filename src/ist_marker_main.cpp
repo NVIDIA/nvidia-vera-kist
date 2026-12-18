@@ -26,7 +26,6 @@
  * by the next run. On remove the IST state decides: idle -> the marker is
  * removed; running or unknown (service down) -> kept as "deasserted".
  */
-#include <ist_app.hpp>
 #include <ist_marker.hpp>
 #include <phosphor-logging/lg2.hpp>
 #include <sdbusplus/bus.hpp>
@@ -95,8 +94,8 @@ int main(int argc, char** argv)
     }
     if (action == "remove")
     {
-        return ist_marker_deassert(err_marker_dir, name, ist_in_progress()) ? 0
-                                                                            : 1;
+        return ist_marker_deassert(err_marker_dir, name, ist_in_progress) ? 0
+                                                                          : 1;
     }
     lg2::error("IST: unknown action {ACTION}; use create or remove", "ACTION",
                action);
